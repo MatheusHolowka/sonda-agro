@@ -1,0 +1,129 @@
+<div class="min-h-screen bg-[#F8F8F6] text-slate-900 flex flex-col">
+  <app-header-bar />
+
+  <main class="mx-auto w-full max-w-[1360px] flex-1 px-4 py-6 sm:px-6 flex flex-col gap-5">
+    @if (store.apiOffline()) {
+      <div
+        class="card-elevated flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-amber-50/70 p-4 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div>
+          <h2 class="text-xs font-semibold text-amber-950">
+            API do Sonda Agro não respondeu na porta 3000
+          </h2>
+          <p class="mt-0.5 text-xs text-amber-900/80">
+            Inicie o backend NestJS em <code class="font-mono">Sonda Agro/api</code> com
+            <code class="font-mono">npm run start:dev</code> para carregar os dados e executar sondas ao vivo.
+          </p>
+        </div>
+        <button
+          type="button"
+          (click)="store.loadAll()"
+          class="btn-press shrink-0 rounded-xl bg-amber-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-950"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    }
+
+    @switch (store.activeTab()) {
+      @case ('radar') {
+        <app-kpi-strip />
+        <app-ai-digest-banner />
+        <app-filter-bar />
+
+        <!-- Result counter -->
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 pt-0.5">
+          <p class="text-xs text-slate-500">
+            Exibindo
+            <span class="tabular-nums font-semibold text-slate-900">
+              {{ store.filteredSignals().length }}
+            </span>
+            {{ store.filteredSignals().length === 1 ? 'resultado' : 'resultados' }}
+            @if (store.onlyTools()) {
+              <span> · filtrado para ferramentas & lançamentos</span>
+            }
+          </p>
+
+          @if (
+            store.selectedCompetitor() !== 'all' ||
+            store.selectedSegment() !== 'all' ||
+            store.selectedCategory() !== 'all' ||
+            store.selectedStatus() !== 'all' ||
+            store.starredOnly() ||
+            store.searchQuery()
+          ) {
+            <button
+              type="button"
+              (click)="store.resetFilters()"
+              class="btn-press text-xs font-medium text-emerald-700 hover:text-emerald-900"
+            >
+              Limpar filtros
+            </button>
+          }
+        </div>
+
+        @if (store.loading() && store.signals().length === 0) {
+          <div class="grid grid-cols-1 gap-4 sm:gap-5 lg:grid-cols-2">
+            @for (n of [1, 2, 3, 4]; track n) {
+              <div class="card-elevated h-40 animate-pulse rounded-2xl bg-white/80 p-5">
+                <div class="h-3 w-32 rounded bg-slate-200"></div>
+                <div class="mt-4 h-4 w-3/4 rounded bg-slate-200"></div>
+                <div class="mt-2 h-3 w-full rounded bg-slate-100"></div>
+                <div class="mt-2 h-3 w-2/3 rounded bg-slate-100"></div>
+              </div>
+            }
+          </div>
+        } @else if (store.filteredSignals().length === 0) {
+          <div class="card-elevated rounded-2xl p-10 text-center">
+            <h3 class="text-sm font-semibold text-slate-900">
+              Nenhum lançamento encontrado com esses filtros
+            </h3>
+            <p class="mt-1 text-xs text-slate-500">
+              Tente limpar os filtros, desativar "Só lançamentos" para ver também conteúdos de mercado ou execute uma nova sonda.
+            </p>
+            <div class="mt-4 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                (click)="store.resetFilters()"
+                class="btn-press rounded-xl border border-slate-900/10 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Limpar filtros
+              </button>
+              <button
+                type="button"
+                (click)="store.onlyTools.set(false)"
+                class="btn-press rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
+              >
+                Mostrar todos os sinais
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 items-stretch gap-4 sm:gap-5 lg:grid-cols-2">
+            @for (item of store.filteredSignals(); track item.id; let i = $index) {
+              <app-signal-card
+                [signal]="item"
+                [index]="i"
+                (open)="store.selectedSignalId.set($event)"
+                (toggleStar)="onToggleStar($event)"
+              />
+            }
+          </div>
+        }
+      }
+
+      @case ('matriz') {
+        <app-kpi-strip />
+        <app-competitive-matrix />
+      }
+
+      @case ('fontes') {
+        <app-probe-sources />
+      }
+    }
+  </main>
+
+  <app-signal-drawer />
+  <app-add-signal-modal />
+  <app-toast-stack />
+</div>

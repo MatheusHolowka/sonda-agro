@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.angular
+**/.git
+**/.env
+**/.env.*
+!api/.env.example
+api/data
+**/coverage
+*.log
