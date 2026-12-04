@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { stripHtmlAndEntities } from './classifier.js';
 import { COMPETITOR_MAP } from './competitors.config.js';
+import { cleanEnvValue } from './radar-storage.service.js';
 import type {
   AgroSegment,
   AiDigest,
@@ -333,7 +334,7 @@ const OPENAI_SINGLE_SCHEMA = {
 @Injectable()
 export class AiRadarService {
   getProvider(): AiProvider | null {
-    const forced = process.env.AI_PROVIDER?.trim().toLowerCase();
+    const forced = cleanEnvValue(process.env.AI_PROVIDER).toLowerCase();
     const geminiKey = this.getGeminiKey();
     const openAiKey = this.getOpenAiKey();
 
@@ -358,17 +359,17 @@ export class AiRadarService {
   getModel(): string {
     const provider = this.getProvider();
     if (provider === 'openai') {
-      return process.env.OPENAI_MODEL?.trim() || 'gpt-4.1-mini';
+      return cleanEnvValue(process.env.OPENAI_MODEL) || 'gpt-4.1-mini';
     }
-    return process.env.GEMINI_MODEL?.trim() || 'gemini-flash-lite-latest';
+    return cleanEnvValue(process.env.GEMINI_MODEL) || 'gemini-flash-lite-latest';
   }
 
   private getGeminiKey(): string {
-    return process.env.GEMINI_API_KEY?.trim() || '';
+    return cleanEnvValue(process.env.GEMINI_API_KEY);
   }
 
   private getOpenAiKey(): string {
-    return process.env.OPENAI_API_KEY?.trim() || '';
+    return cleanEnvValue(process.env.OPENAI_API_KEY);
   }
 
   async curateSignalsAndBuildDigest(

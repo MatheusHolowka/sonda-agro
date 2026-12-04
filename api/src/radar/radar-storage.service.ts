@@ -15,6 +15,34 @@ export type StorageMode = 'postgres' | 'json';
 
 const STATE_ROW_ID = 'default';
 
+export function cleanEnvValue(value: string | undefined): string {
+  if (!value) return '';
+  return value
+    .trim()
+    .replace(/^(['"])([\s\S]*)\1$/, '$2')
+    .trim();
+}
+
+export function sanitizePostgresUrl(rawUrl: string): {
+  connectionString: string;
+  isLocalDb: boolean;
+} {
+  const cleaned = cleanEnvValue(rawUrl);
+  const isLocalDb =
+    cleaned.includes('localhost') || cleaned.includes('127.0.0.1');
+
+  try {
+    const parsed = new URL(cleaned);
+    parsed.searchParams.delete('channel_binding');
+    if (!isLocalDb) {
+      parsed.searchParams.set('sslmode', 'verify-full');
+    }
+    return { connectionString: parsed.toString(), isLocalDb };
+  } catch {
+    return { connectionString: cleaned, isLocalDb };
+  }
+}
+
 @Injectable()
 export class RadarStorageService implements OnModuleDestroy {
   private readonly storePath: string;
@@ -29,7 +57,7 @@ export class RadarStorageService implements OnModuleDestroy {
     this.storePath =
       customStorePath ??
       path.resolve(import.meta.dirname, '../../data/sonda-store.json');
-    const dbUrl = process.env.DATABASE_URL?.trim();
+    const dbUrl = cleanEnvValue(process.env.DATABASE_URL);
     this.usePostgres = Boolean(dbUrl) && !customStorePath;
   }
 
@@ -61,10 +89,9 @@ export class RadarStorageService implements OnModuleDestroy {
 
   private async getPool(): Promise<Pool> {
     if (!this.pool) {
-      const connectionString = process.env.DATABASE_URL?.trim() ?? '';
-      const isLocalDb =
-        connectionString.includes('localhost') ||
-        connectionString.includes('127.0.0.1');
+      const { connectionString, isLocalDb } = sanitizePostgresUrl(
+        process.env.DATABASE_URL ?? '',
+      );
 
       this.pool = new Pool({
         connectionString,
@@ -89,29 +116,39 @@ export class RadarStorageService implements OnModuleDestroy {
   }
 
   private async loadFromPostgres(): Promise<RadarStoreData | null> {
-    const pool = await this.getPool();
-    const res = await pool.query<{ payload: RadarStoreData }>(
-      'SELECT payload FROM radar_state WHERE id = $1 LIMIT 1',
-      [STATE_ROW_ID],
-    );
-    const row = res.rows[0];
-    if (!row || !row.payload || !Array.isArray(row.payload.signals)) {
-      return null;
+    try {
+      const pool = await this.getPool();
+      const res = await pool.query<{ payload: RadarStoreData }>(
+        'SELECT payload FROM radar_state WHERE id = $1 LIMIT 1',
+        [STATE_ROW_ID],
+      );
+      const row = res.rows[0];
+      if (!row || !row.payload || !Array.isArray(row.payload.signals)) {
+        return null;
+      }
+      return row.payload;
+    } catch (err) {
+      console.error('[RadarStorage] Postgres load error:', err);
+      throw err;
     }
-    return row.payload;
   }
 
   private async saveToPostgres(data: RadarStoreData): Promise<void> {
-    const pool = await this.getPool();
-    await pool.query(
-      `
-        INSERT INTO radar_state (id, payload, updated_at)
-        VALUES ($1, $2::jsonb, NOW())
-        ON CONFLICT (id)
-        DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
-      `,
-      [STATE_ROW_ID, JSON.stringify(data)],
-    );
+    try {
+      const pool = await this.getPool();
+      await pool.query(
+        `
+          INSERT INTO radar_state (id, payload, updated_at)
+          VALUES ($1, $2::jsonb, NOW())
+          ON CONFLICT (id)
+          DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
+        `,
+        [STATE_ROW_ID, JSON.stringify(data)],
+      );
+    } catch (err) {
+      console.error('[RadarStorage] Postgres save error:', err);
+      throw err;
+    }
   }
 
   private async loadFromJson(): Promise<RadarStoreData | null> {

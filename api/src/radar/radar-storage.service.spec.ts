@@ -2,7 +2,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { RadarStorageService } from './radar-storage.service.js';
+import {
+  RadarStorageService,
+  sanitizePostgresUrl,
+} from './radar-storage.service.js';
 import type { RadarStoreData } from './radar.types.js';
 
 describe('RadarStorageService', () => {
@@ -44,6 +47,22 @@ describe('RadarStorageService', () => {
     process.env.DATABASE_URL = 'postgresql://user:pass@localhost:5432/sonda';
     const storage = new RadarStorageService();
     expect(storage.getStorageMode()).toBe('postgres');
+    await storage.onModuleDestroy();
+  });
+
+  it('strips surrounding quotes and channel_binding from Neon DATABASE_URL', async () => {
+    process.env.DATABASE_URL =
+      '"postgresql://user:pass@ep-test.sa-east-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"';
+    const storage = new RadarStorageService();
+    expect(storage.getStorageMode()).toBe('postgres');
+
+    const { connectionString, isLocalDb } = sanitizePostgresUrl(
+      process.env.DATABASE_URL,
+    );
+    expect(isLocalDb).toBe(false);
+    expect(connectionString.startsWith('postgresql://')).toBe(true);
+    expect(connectionString).not.toContain('"');
+    expect(connectionString).not.toContain('channel_binding');
     await storage.onModuleDestroy();
   });
 });

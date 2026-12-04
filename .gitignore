@@ -4,9 +4,13 @@
 **/.env
 **/.env.*
 !**/.env.example
+.neon
 api/data/
 *.tsbuildinfo
 **/coverage/
 *.log
 .DS_Store
 Thumbs.db
+.neon
+node_modules/
+.env.local
