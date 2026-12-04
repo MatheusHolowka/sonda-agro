@@ -37,10 +37,8 @@
             <span class="tabular-nums font-semibold text-slate-900">
               {{ store.filteredSignals().length }}
             </span>
-            {{ store.filteredSignals().length === 1 ? 'resultado' : 'resultados' }}
-            @if (store.onlyTools()) {
-              <span> · filtrado para ferramentas & lançamentos</span>
-            }
+            {{ store.filteredSignals().length === 1 ? 'ferramenta lançada' : 'ferramentas lançadas' }}
+            <span class="hidden sm:inline"> · apenas lançamentos reais de ferramentas e módulos</span>
           </p>
 
           @if (
@@ -75,10 +73,10 @@
         } @else if (store.filteredSignals().length === 0) {
           <div class="card-elevated rounded-2xl p-10 text-center">
             <h3 class="text-sm font-semibold text-slate-900">
-              Nenhum lançamento encontrado com esses filtros
+              Nenhuma ferramenta encontrada com esses filtros
             </h3>
             <p class="mt-1 text-xs text-slate-500">
-              Tente limpar os filtros, desativar "Só lançamentos" para ver também conteúdos de mercado ou execute uma nova sonda.
+              Limpe os filtros, veja a aba <strong>Notícias do Agro</strong> para matérias de mercado ou execute uma nova sonda.
             </p>
             <div class="mt-4 flex items-center justify-center gap-2">
               <button
@@ -90,10 +88,86 @@
               </button>
               <button
                 type="button"
-                (click)="store.onlyTools.set(false)"
+                (click)="store.activeTab.set('noticias')"
                 class="btn-press rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
               >
-                Mostrar todos os sinais
+                Ver Notícias do Agro ({{ store.newsCount() }})
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="grid grid-cols-1 items-stretch gap-4 sm:gap-5 lg:grid-cols-2">
+            @for (item of store.filteredSignals(); track item.id; let i = $index) {
+              <app-signal-card
+                [signal]="item"
+                [index]="i"
+                (open)="store.selectedSignalId.set($event)"
+                (toggleStar)="onToggleStar($event)"
+              />
+            }
+          </div>
+        }
+      }
+
+      @case ('noticias') {
+        <section class="card-elevated rounded-2xl p-4 sm:p-5 flex flex-col gap-1">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="display-tight text-base font-semibold text-slate-900">
+              Notícias do Agro & Movimentações de Mercado
+            </h2>
+            <span class="font-mono text-[11px] text-slate-500">
+              {{ store.newsCount() }} notícias separadas das ferramentas
+            </span>
+          </div>
+          <p class="text-xs text-slate-500">
+            Matérias sobre crescimento das concorrentes, aquisições (M&amp;A), lives, alertas fiscais e orientações de processos — separadas dos lançamentos de software. Se alguma notícia for uma ferramenta real, clique nela e mude para <strong>Ferramenta / Módulo</strong>.
+          </p>
+        </section>
+
+        <app-filter-bar />
+
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1 pt-0.5">
+          <p class="text-xs text-slate-500">
+            Exibindo
+            <span class="tabular-nums font-semibold text-slate-900">
+              {{ store.filteredSignals().length }}
+            </span>
+            {{ store.filteredSignals().length === 1 ? 'notícia do agro' : 'notícias do agro' }}
+          </p>
+
+          @if (
+            store.selectedCompetitor() !== 'all' ||
+            store.selectedSegment() !== 'all' ||
+            store.selectedCategory() !== 'all' ||
+            store.selectedStatus() !== 'all' ||
+            store.starredOnly() ||
+            store.searchQuery()
+          ) {
+            <button
+              type="button"
+              (click)="store.resetFilters()"
+              class="btn-press text-xs font-medium text-emerald-700 hover:text-emerald-900"
+            >
+              Limpar filtros
+            </button>
+          }
+        </div>
+
+        @if (store.filteredSignals().length === 0) {
+          <div class="card-elevated rounded-2xl p-10 text-center">
+            <h3 class="text-sm font-semibold text-slate-900">
+              Nenhuma notícia encontrada com esses filtros
+            </h3>
+            <p class="mt-1 text-xs text-slate-500">
+              Limpe os filtros ou volte para a aba <strong>Ferramentas</strong>.
+            </p>
+            <div class="mt-4 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                (click)="store.resetFilters()"
+                class="btn-press rounded-xl border border-slate-900/10 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Limpar filtros
               </button>
             </div>
           </div>

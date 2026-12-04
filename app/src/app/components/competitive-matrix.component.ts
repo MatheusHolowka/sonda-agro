@@ -308,7 +308,8 @@ export class CompetitiveMatrixComponent {
   openCategory(cat: SignalCategory): void {
     this.store.resetFilters();
     this.store.selectedCategory.set(cat);
-    this.store.onlyTools.set(cat !== 'conteudo_tendencia');
-    this.store.activeTab.set('radar');
+    this.store.activeTab.set(
+      cat === 'conteudo_tendencia' ? 'noticias' : 'radar',
+    );
   }
 }

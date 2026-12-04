@@ -19,7 +19,7 @@ export type ControlsoftParity = 'nao_avaliado' | 'gap' | 'parcial' | 'temos';
 
 export type SourceKind = 'wp_api' | 'rss' | 'sitemap' | 'html_blog' | 'openai_web';
 
-export type WorkspaceTab = 'radar' | 'matriz' | 'fontes';
+export type WorkspaceTab = 'radar' | 'noticias' | 'matriz' | 'fontes';
 
 export interface CompetitorSource {
   id: string;

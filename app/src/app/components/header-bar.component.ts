@@ -49,14 +49,23 @@ import { RadarStore } from '../core/radar.store';
               <button
                 type="button"
                 (click)="store.activeTab.set(tab.id)"
-                class="btn-press rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors"
+                class="btn-press inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[13px] font-medium transition-colors"
                 [class]="
                   store.activeTab() === tab.id
                     ? 'bg-white text-slate-900 shadow-xs'
                     : 'text-slate-600 hover:text-slate-900'
                 "
               >
-                {{ tab.label }}
+                <span>{{ tab.label }}</span>
+                @if (tab.id === 'radar') {
+                  <span class="tabular-nums rounded-md bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-800">
+                    {{ store.toolsCount() }}
+                  </span>
+                } @else if (tab.id === 'noticias') {
+                  <span class="tabular-nums rounded-md bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                    {{ store.newsCount() }}
+                  </span>
+                }
               </button>
             }
           </nav>
@@ -159,7 +168,8 @@ export class HeaderBarComponent {
   readonly exportMenuOpen = signal(false);
 
   readonly tabs: Array<{ id: WorkspaceTab; label: string; short: string }> = [
-    { id: 'radar', label: 'Radar de Lançamentos', short: 'Radar' },
+    { id: 'radar', label: 'Ferramentas', short: 'Ferramentas' },
+    { id: 'noticias', label: 'Notícias do Agro', short: 'Notícias' },
     { id: 'matriz', label: 'Matriz vs ControlSoft', short: 'Matriz' },
     { id: 'fontes', label: 'Sonda & Fontes', short: 'Fontes' },
   ];

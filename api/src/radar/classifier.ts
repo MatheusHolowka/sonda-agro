@@ -153,6 +153,78 @@ const AGRO_OR_PRODUCT_CONTEXT = [
   'nf-e',
 ];
 
+const STRONG_TOOL_LAUNCH_PATTERNS: RegExp[] = [
+  /\baegrozap\b/,
+  /\bwhatsapp\b/,
+  /\bnova ferramenta\b/,
+  /\bferramenta leva\b/,
+  /\bnovo modulo\b/,
+  /\bnova funcionalidade\b/,
+  /\bnovo recurso\b/,
+  /\bnovo aplicativo\b/,
+  /\bnovo app\b/,
+  /\bnova versao\b/,
+  /\brelease versao\b/,
+  /\bagentes? de ia\b/,
+  /\bassistente de ia\b/,
+  /\bcopiloto\b/,
+  /\bcomparador\b/,
+  /\bapp offline\b/,
+  /\bsincronizacao offline\b/,
+  /\bmarcacao a mercado\b/,
+  /\bhvi\b/,
+  /\bmaxys xml\b/,
+  /\bmaxys analytics\b/,
+  /\bsiagri web\b/,
+  /\bportal do\b/,
+  /\bintegracao nativa\b/,
+  /\bbalanca rodoviaria\b/,
+  /\blcdpr\b/,
+  /\breceituario agronomico\b/,
+  /\brpa\b/,
+  /\bapuracao assistida\b/,
+  /\b(?:lanca|lancou|lancamento de)\s+(?:novo|nova|ferramenta|modulo|funcionalidade|recurso|app|aplicativo|plataforma|agente|copiloto|integracao|sistema)/,
+];
+
+const NON_TOOL_NEWS_PATTERNS: RegExp[] = [
+  /\bcresce \d+%/,
+  /\bfranquias\b/,
+  /\bfaturamento\b/,
+  /\baporte\b/,
+  /\brodada\b/,
+  /\binvestimento\b/,
+  /\blive gratuita\b/,
+  /\bfaz live\b/,
+  /\blive\b/,
+  /\bwebinar\b/,
+  /\bpodcast\b/,
+  /\bentrevista\b/,
+  /\bcongresso\b/,
+  /\bagrishow\b/,
+  /\bshow rural\b/,
+  /\borientac/,
+  /\balertas?\b/,
+  /\bnotas? tecnicas?\b/,
+  /\bsaiba como\b/,
+  /\bentenda\b/,
+  /\bcomo fazer\b/,
+  /\bguia\b/,
+  /\bdicas\b/,
+  /\bo que e\b/,
+  /\btudo sobre\b/,
+  /\bregras especificas\b/,
+  /\bimpactos fiscais\b/,
+  /\bimpacto no erp\b/,
+  /\bcomprada pela\b/,
+  /\bcompra\b/,
+  /\badquire\b/,
+  /\baquisicao\b/,
+  /\bexpande no agronegocio\b/,
+  /\bconsolida lideranca\b/,
+  /\bnossas vagas\b/,
+  /\btrabalhe conosco\b/,
+];
+
 const LAUNCH_KEYWORDS = [
   'lancamento',
   'lanca',
@@ -434,8 +506,13 @@ export function classifySignal(
   const launchHits = LAUNCH_KEYWORDS.filter((kw) =>
     combined.includes(kw),
   ).length;
-  const isProductLaunch =
-    category !== 'conteudo_tendencia' || launchHits >= 1;
+  const hasStrongToolSignal = STRONG_TOOL_LAUNCH_PATTERNS.some((rx) =>
+    rx.test(combined),
+  );
+  const hasNonToolNewsSignal = NON_TOOL_NEWS_PATTERNS.some((rx) =>
+    rx.test(titleNorm) || rx.test(combined),
+  );
+  const isProductLaunch = hasStrongToolSignal && !hasNonToolNewsSignal;
 
   let relevanceScore = 28;
   relevanceScore += Math.min(28, matchedSegments.length * 10);

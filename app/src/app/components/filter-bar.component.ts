@@ -120,23 +120,6 @@ import { RadarStore } from '../core/radar.store';
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            (click)="store.onlyTools.set(!store.onlyTools())"
-            class="btn-press inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium ring-1 ring-inset"
-            [class]="
-              store.onlyTools()
-                ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/25'
-                : 'bg-white text-slate-600 ring-slate-900/10 hover:bg-slate-50'
-            "
-          >
-            <span
-              class="h-1.5 w-1.5 rounded-full"
-              [class]="store.onlyTools() ? 'bg-emerald-600' : 'bg-slate-400'"
-            ></span>
-            <span>Só lançamentos & ferramentas</span>
-          </button>
-
-          <button
-            type="button"
             (click)="store.starredOnly.set(!store.starredOnly())"
             class="btn-press inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium ring-1 ring-inset"
             [class]="

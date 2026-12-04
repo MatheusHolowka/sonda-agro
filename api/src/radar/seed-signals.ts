@@ -164,7 +164,7 @@ export const SEED_SIGNALS: RadarSignal[] = [
     discoveredAt: '2026-12-04T12:00:00.000Z',
     segments: ['armazem', 'comercializacao'],
     category: 'aquisicao_mercado',
-    isProductLaunch: true,
+    isProductLaunch: false,
     impact: 'alto',
     relevanceScore: 87,
     controlsoftModules: ['CS Armazéns', 'CS Comercialização'],

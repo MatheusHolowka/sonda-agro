@@ -7,7 +7,11 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AiRadarService } from './ai-radar.service.js';
-import { normalizeText, stripHtmlAndEntities } from './classifier.js';
+import {
+  classifySignal,
+  normalizeText,
+  stripHtmlAndEntities,
+} from './classifier.js';
 import { COMPETITORS, COMPETITOR_MAP } from './competitors.config.js';
 import { CONTROLSOFT_CATALOG } from './controlsoft-catalog.js';
 import { buildCleanRssSummary } from './parsers.js';
@@ -778,24 +782,29 @@ export class RadarService {
 
     const loaded = await this.storage.load();
     if (loaded && Array.isArray(loaded.signals)) {
-      const { signals: sanitized, changed } = sanitizeStoredSignals(
-        loaded.signals,
-      );
+      const { signals: sanitized, changed: cleanChanged } =
+        sanitizeStoredSignals(loaded.signals);
+      const currentVersion = loaded.version ?? 1;
+      const { signals: migratedSignals, changed: migrateChanged } =
+        currentVersion < 2
+          ? reclassifyProbedSignals(sanitized)
+          : { signals: sanitized, changed: false };
+
       this.cache = {
-        version: loaded.version ?? 1,
+        version: 2,
         lastProbeAt: loaded.lastProbeAt ?? null,
-        signals: sanitized,
+        signals: migratedSignals,
         runs: Array.isArray(loaded.runs) ? loaded.runs : [],
         aiDigest: loaded.aiDigest ?? null,
       };
-      if (changed) {
+      if (cleanChanged || migrateChanged || currentVersion < 2) {
         await this.saveStore(this.cache);
       }
       return this.cache;
     }
 
     const initial: RadarStoreData = {
-      version: 1,
+      version: 2,
       lastProbeAt: null,
       signals: structuredClone(SEED_SIGNALS),
       runs: [],
@@ -837,6 +846,29 @@ function sanitizeStoredSignals(signals: RadarSignal[]): {
   });
 
   return { signals: cleaned, changed };
+}
+
+function reclassifyProbedSignals(signals: RadarSignal[]): {
+  signals: RadarSignal[];
+  changed: boolean;
+} {
+  let changed = false;
+  const next = signals.map((s) => {
+    if (s.isManual) return s;
+    if (s.id === 'seed-maxicon-canopy-expansao' && s.isProductLaunch) {
+      changed = true;
+      return { ...s, isProductLaunch: false };
+    }
+    if (s.id.startsWith('seed-')) return s;
+
+    const strict = classifySignal(s.competitorId, s.title, s.summary);
+    if (strict.isProductLaunch !== s.isProductLaunch) {
+      changed = true;
+      return { ...s, isProductLaunch: strict.isProductLaunch };
+    }
+    return s;
+  });
+  return { signals: next, changed };
 }
 
 function canonicalUrlKey(rawUrl: string): string {

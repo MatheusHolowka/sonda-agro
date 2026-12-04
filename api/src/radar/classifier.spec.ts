@@ -59,4 +59,41 @@ describe('classifier', () => {
 
     expect(res.isRelevant).toBe(false);
   });
+
+  it('strictly separates software tool launches from agro news, lives, guides, and M&A', () => {
+    const aegroZap = classifySignal(
+      'aegro',
+      'Mandou, registrou: nova ferramenta leva a fazenda para dentro do WhatsApp - Notícias Agrícolas',
+      'AegroZap permite registrar apontamentos da fazenda pelo WhatsApp.',
+    );
+    expect(aegroZap.isProductLaunch).toBe(true);
+
+    const growthNews = classifySignal(
+      'aegro',
+      'Empresa do agro cresce 16% e aposta em IA e franquias para escalar - Exame',
+      'Matéria sobre crescimento e expansão de franquias no agronegócio.',
+    );
+    expect(growthNews.isProductLaunch).toBe(false);
+
+    const liveEvent = classifySignal(
+      'aegro',
+      'Reforma Tributária: Aegro faz live gratuita para o produtor se regularizar antes de agosto',
+      'Evento online tira dúvidas sobre obrigações fiscais.',
+    );
+    expect(liveEvent.isProductLaunch).toBe(false);
+
+    const mAndA = classifySignal(
+      'maxicon',
+      'Maxicon comprada pela Canopy expande no agronegócio - Acia Araçatuba',
+      'Movimentação societária e investimentos no mercado de software.',
+    );
+    expect(mAndA.isProductLaunch).toBe(false);
+
+    const guideNote = classifySignal(
+      'siagri',
+      'Notas Técnicas da Apuração Assistida e o Impacto no ERP',
+      'Orientações sobre notas técnicas de NF-e, NFS-e e split payment.',
+    );
+    expect(guideNote.isProductLaunch).toBe(false);
+  });
 });

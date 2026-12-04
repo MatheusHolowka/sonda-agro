@@ -170,6 +170,39 @@ import { RadarStore } from '../core/radar.store';
               }
             </div>
 
+            <!-- Tipo de registro (Ferramenta vs Notícia do Agro) -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-800 mb-2">
+                Classificação na aba
+              </label>
+              <div class="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  (click)="store.updateSignal(item.id, { isProductLaunch: true })"
+                  class="btn-press rounded-xl px-3 py-2 text-left text-xs font-medium ring-1 ring-inset"
+                  [class]="
+                    item.isProductLaunch
+                      ? 'bg-emerald-50 text-emerald-800 ring-emerald-600/30 ring-2 font-semibold'
+                      : 'bg-white text-slate-600 ring-slate-900/10 hover:bg-slate-50'
+                  "
+                >
+                  Ferramenta / Módulo
+                </button>
+                <button
+                  type="button"
+                  (click)="store.updateSignal(item.id, { isProductLaunch: false })"
+                  class="btn-press rounded-xl px-3 py-2 text-left text-xs font-medium ring-1 ring-inset"
+                  [class]="
+                    !item.isProductLaunch
+                      ? 'bg-slate-100 text-slate-900 ring-slate-500/30 ring-2 font-semibold'
+                      : 'bg-white text-slate-600 ring-slate-900/10 hover:bg-slate-50'
+                  "
+                >
+                  Notícia do Agro
+                </button>
+              </div>
+            </div>
+
             <!-- Paridade ControlSoft -->
             <div>
               <label class="block text-xs font-semibold text-slate-800 mb-2">

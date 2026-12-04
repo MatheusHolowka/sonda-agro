@@ -51,7 +51,6 @@ export class RadarStore {
   readonly selectedSegment = signal<AgroSegment | 'all'>('all');
   readonly selectedCategory = signal<SignalCategory | 'all'>('all');
   readonly selectedStatus = signal<TriageStatus | 'all'>('all');
-  readonly onlyTools = signal<boolean>(true);
   readonly starredOnly = signal<boolean>(false);
   readonly searchQuery = signal<string>('');
   readonly sortBy = signal<'recent' | 'impact' | 'relevance'>('recent');
@@ -67,22 +66,32 @@ export class RadarStore {
     return this.signals().find((s) => s.id === id) ?? null;
   });
 
+  readonly toolsCount = computed(
+    () => this.signals().filter((s) => s.isProductLaunch).length,
+  );
+
+  readonly newsCount = computed(
+    () => this.signals().filter((s) => !s.isProductLaunch).length,
+  );
+
   readonly filteredSignals = computed(() => {
+    const tab = this.activeTab();
+    const wantTools = tab !== 'noticias';
     const comp = this.selectedCompetitor();
     const seg = this.selectedSegment();
     const cat = this.selectedCategory();
     const st = this.selectedStatus();
-    const toolsOnly = this.onlyTools();
     const starred = this.starredOnly();
     const q = normalizeSearch(this.searchQuery());
     const sort = this.sortBy();
 
     const list = this.signals().filter((item) => {
+      if (wantTools && !item.isProductLaunch) return false;
+      if (!wantTools && item.isProductLaunch) return false;
       if (comp !== 'all' && item.competitorId !== comp) return false;
       if (seg !== 'all' && !item.segments.includes(seg)) return false;
       if (cat !== 'all' && item.category !== cat) return false;
       if (st !== 'all' && item.status !== st) return false;
-      if (toolsOnly && !item.isProductLaunch) return false;
       if (starred && !item.starred) return false;
       if (q) {
         const hay = normalizeSearch(
@@ -108,7 +117,7 @@ export class RadarStore {
   });
 
   readonly competitorCounts = computed(() => {
-    const toolsOnly = this.onlyTools();
+    const wantTools = this.activeTab() !== 'noticias';
     const counts: Record<CompetitorId | 'all', number> = {
       all: 0,
       maxicon: 0,
@@ -118,7 +127,8 @@ export class RadarStore {
       totvs: 0,
     };
     for (const s of this.signals()) {
-      if (toolsOnly && !s.isProductLaunch) continue;
+      if (wantTools && !s.isProductLaunch) continue;
+      if (!wantTools && s.isProductLaunch) continue;
       counts.all += 1;
       counts[s.competitorId] += 1;
     }
@@ -126,7 +136,7 @@ export class RadarStore {
   });
 
   readonly segmentCounts = computed(() => {
-    const toolsOnly = this.onlyTools();
+    const wantTools = this.activeTab() !== 'noticias';
     const counts: Record<AgroSegment | 'all', number> = {
       all: 0,
       armazem: 0,
@@ -135,7 +145,8 @@ export class RadarStore {
       comercializacao: 0,
     };
     for (const s of this.signals()) {
-      if (toolsOnly && !s.isProductLaunch) continue;
+      if (wantTools && !s.isProductLaunch) continue;
+      if (!wantTools && s.isProductLaunch) continue;
       counts.all += 1;
       for (const seg of s.segments) {
         counts[seg] += 1;
@@ -355,7 +366,7 @@ export class RadarStore {
     if (this.selectedStatus() !== 'all') {
       params = params.set('status', this.selectedStatus());
     }
-    if (this.onlyTools()) {
+    if (this.activeTab() !== 'noticias') {
       params = params.set('onlyTools', 'true');
     }
     if (this.starredOnly()) {
