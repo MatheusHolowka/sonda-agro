@@ -30,6 +30,11 @@ export class RadarController {
     return this.radarService.getCompetitors();
   }
 
+  @Get('controlsoft-catalog')
+  getControlsoftCatalog() {
+    return this.radarService.getControlsoftCatalog();
+  }
+
   @Get('items')
   listItems(
     @Query('competitor') competitor?: string,
@@ -82,8 +87,8 @@ export class RadarController {
   }
 
   @Post('ai-curate')
-  curateWithAi() {
-    return this.radarService.curateWithAi();
+  curateWithAi(@Body() body?: { reevaluateAll?: boolean }) {
+    return this.radarService.curateWithAi(Boolean(body?.reevaluateAll));
   }
 
   @Post('items/:id/analyze')

@@ -46,20 +46,49 @@ export function parseRssXml(xml: string, maxItems = 15): RawFeedEntry[] {
     const title = stripHtmlAndEntities(extractXmlTag(block, 'title'));
     const link = extractXmlTag(block, 'link').trim();
     const pubDate = extractXmlTag(block, 'pubDate');
-    const description = truncateText(
-      stripHtmlAndEntities(extractXmlTag(block, 'description')),
-      320,
+    const sourceName = stripHtmlAndEntities(extractXmlTag(block, 'source'));
+    const cleanedDesc = stripHtmlAndEntities(
+      extractXmlTag(block, 'description'),
     );
 
     if (!title || !link) continue;
+
+    const summary = buildCleanRssSummary(title, cleanedDesc, sourceName);
     items.push({
       title,
-      summary: description || title,
+      summary,
       url: link,
       publishedAt: parseIsoDate(pubDate),
     });
   }
   return items;
+}
+
+export function buildCleanRssSummary(
+  title: string,
+  cleanedDescription: string,
+  sourceName = '',
+): string {
+  const withoutUrls = cleanedDescription
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const normTitle = title.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const normDesc = withoutUrls.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const isDuplicateOrEmpty =
+    withoutUrls.length < 24 ||
+    normDesc === normTitle ||
+    (normTitle.length > 18 && normDesc.startsWith(normTitle.slice(0, 24)));
+
+  if (!isDuplicateOrEmpty) {
+    return truncateText(withoutUrls, 320);
+  }
+
+  if (sourceName) {
+    return truncateText(`Notícia publicada por ${sourceName}: ${title}.`, 320);
+  }
+  return truncateText(`Publicação detectada sobre: ${title}.`, 320);
 }
 
 export function parseAegroSitemap(xml: string, maxItems = 12): RawFeedEntry[] {

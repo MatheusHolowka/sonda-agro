@@ -6,6 +6,7 @@ import {
   AiDigest,
   CompetitorId,
   CompetitorProfile,
+  ControlsoftCatalog,
   CreateSignalPayload,
   ImpactLevel,
   ProbeRun,
@@ -33,6 +34,7 @@ export class RadarStore {
   // Server state
   readonly overview = signal<RadarOverview | null>(null);
   readonly competitors = signal<CompetitorProfile[]>([]);
+  readonly controlsoftCatalog = signal<ControlsoftCatalog | null>(null);
   readonly signals = signal<RadarSignal[]>([]);
   readonly runs = signal<ProbeRun[]>([]);
   readonly loading = signal<boolean>(false);
@@ -146,16 +148,22 @@ export class RadarStore {
     this.loading.set(true);
     this.error.set(null);
     try {
-      const [overview, competitors, signals, runs] = await Promise.all([
+      const [overview, competitors, catalog, signals, runs] = await Promise.all([
         firstValueFrom(this.http.get<RadarOverview>(`${this.apiBase}/overview`)),
         firstValueFrom(
           this.http.get<CompetitorProfile[]>(`${this.apiBase}/competitors`),
+        ),
+        firstValueFrom(
+          this.http.get<ControlsoftCatalog>(
+            `${this.apiBase}/controlsoft-catalog`,
+          ),
         ),
         firstValueFrom(this.http.get<RadarSignal[]>(`${this.apiBase}/items`)),
         firstValueFrom(this.http.get<ProbeRun[]>(`${this.apiBase}/runs`)),
       ]);
       this.overview.set(overview);
       this.competitors.set(competitors);
+      this.controlsoftCatalog.set(catalog);
       this.signals.set(signals);
       this.runs.set(runs);
       this.apiOffline.set(false);
@@ -217,7 +225,7 @@ export class RadarStore {
     }
   }
 
-  async curateWithAi(): Promise<void> {
+  async curateWithAi(reevaluateAll = false): Promise<void> {
     if (this.curatingAi() || this.probing()) return;
     this.curatingAi.set(true);
     const providerLabel = this.overview()?.aiProviderLabel || 'IA';
@@ -227,7 +235,7 @@ export class RadarStore {
           removedCount: number;
           enrichedCount: number;
           aiDigest: AiDigest | null;
-        }>(`${this.apiBase}/ai-curate`, {}),
+        }>(`${this.apiBase}/ai-curate`, { reevaluateAll }),
       );
       await this.loadAll();
       this.showToast(

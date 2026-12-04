@@ -10,6 +10,15 @@ describe('classifier', () => {
     expect(clean).toContain('–');
   });
 
+  it('strips entity-encoded anchor tags from Google News RSS descriptions', () => {
+    const clean = stripHtmlAndEntities(
+      '&lt;a href="https://news.google.com/rss/articles/CBMi3wFBVV95cUxQ" target="_blank"&gt;TOTVS consolida liderança&lt;/a&gt;&amp;nbsp;&lt;font color="#6f6f6f"&gt;AgFeed&lt;/font&gt;',
+    );
+    expect(clean).not.toContain('<a');
+    expect(clean).not.toContain('href=');
+    expect(clean).toContain('TOTVS consolida liderança');
+  });
+
   it('classifies TOTVS AI + commodities launch across expected segments and modules', () => {
     const res = classifySignal(
       'totvs',

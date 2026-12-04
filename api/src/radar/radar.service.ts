@@ -7,8 +7,10 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AiRadarService } from './ai-radar.service.js';
-import { normalizeText } from './classifier.js';
+import { normalizeText, stripHtmlAndEntities } from './classifier.js';
 import { COMPETITORS, COMPETITOR_MAP } from './competitors.config.js';
+import { CONTROLSOFT_CATALOG } from './controlsoft-catalog.js';
+import { buildCleanRssSummary } from './parsers.js';
 import { ProbeService } from './probe.service.js';
 import { RadarStorageService } from './radar-storage.service.js';
 import type {
@@ -107,6 +109,10 @@ export class RadarService {
 
   getCompetitors() {
     return COMPETITORS;
+  }
+
+  getControlsoftCatalog() {
+    return CONTROLSOFT_CATALOG;
   }
 
   async getOverview() {
@@ -524,7 +530,7 @@ export class RadarService {
     return { run, addedSignals, aiDigest: store.aiDigest };
   }
 
-  async curateWithAi(): Promise<{
+  async curateWithAi(reevaluateAll = false): Promise<{
     removedCount: number;
     enrichedCount: number;
     aiDigest: AiDigest | null;
@@ -538,6 +544,7 @@ export class RadarService {
     try {
       const curation = await this.aiRadar.curateSignalsAndBuildDigest(
         store.signals,
+        reevaluateAll,
       );
       if (!curation) {
         return {
@@ -547,7 +554,11 @@ export class RadarService {
         };
       }
 
-      const removedCount = this.applyCuration(store, curation);
+      const removedCount = this.applyCuration(
+        store,
+        curation,
+        reevaluateAll,
+      );
       await this.saveStore(store);
       return {
         removedCount,
@@ -622,6 +633,7 @@ export class RadarService {
       }>;
       digest: AiDigest;
     },
+    allowParityRefresh = false,
   ): number {
     const dropSet = new Set(curation.dropIds);
     const beforeLen = store.signals.length;
@@ -644,6 +656,12 @@ export class RadarService {
     store.signals = store.signals.map((s) => {
       const enr = enrichMap.get(s.id);
       if (!enr) return s;
+      const isUserCurated =
+        s.isManual || s.starred || s.status !== 'novo' || s.notes.length > 0;
+      const canUpdateParity =
+        s.controlsoftParity === 'nao_avaliado' ||
+        (allowParityRefresh && !isUserCurated && !s.id.startsWith('seed-'));
+
       return {
         ...s,
         title: enr.title || s.title,
@@ -659,10 +677,9 @@ export class RadarService {
         impact: enr.impact,
         relevanceScore: enr.relevanceScore,
         tags: enr.tags.length > 0 ? enr.tags : s.tags,
-        controlsoftParity:
-          s.controlsoftParity === 'nao_avaliado'
-            ? enr.suggestedParity
-            : s.controlsoftParity,
+        controlsoftParity: canUpdateParity
+          ? enr.suggestedParity
+          : s.controlsoftParity,
         aiAnalyzed: true,
         aiAnalyzedAt: nowIso,
       };
@@ -761,13 +778,19 @@ export class RadarService {
 
     const loaded = await this.storage.load();
     if (loaded && Array.isArray(loaded.signals)) {
+      const { signals: sanitized, changed } = sanitizeStoredSignals(
+        loaded.signals,
+      );
       this.cache = {
         version: loaded.version ?? 1,
         lastProbeAt: loaded.lastProbeAt ?? null,
-        signals: loaded.signals,
+        signals: sanitized,
         runs: Array.isArray(loaded.runs) ? loaded.runs : [],
         aiDigest: loaded.aiDigest ?? null,
       };
+      if (changed) {
+        await this.saveStore(this.cache);
+      }
       return this.cache;
     }
 
@@ -787,6 +810,33 @@ export class RadarService {
     this.cache = data;
     await this.storage.save(data);
   }
+}
+
+function sanitizeStoredSignals(signals: RadarSignal[]): {
+  signals: RadarSignal[];
+  changed: boolean;
+} {
+  let changed = false;
+  const dirtyPattern = /(<a\b|href=|&lt;|&gt;|news\.google\.com\/rss\/articles\/)/i;
+
+  const cleaned = signals.map((s) => {
+    const needsClean =
+      dirtyPattern.test(s.title ?? '') || dirtyPattern.test(s.summary ?? '');
+    if (!needsClean) return s;
+
+    changed = true;
+    const nextTitle = stripHtmlAndEntities(s.title ?? '') || s.title;
+    const rawCleanSummary = stripHtmlAndEntities(s.summary ?? '');
+    const nextSummary = buildCleanRssSummary(nextTitle, rawCleanSummary);
+
+    return {
+      ...s,
+      title: nextTitle,
+      summary: nextSummary,
+    };
+  });
+
+  return { signals: cleaned, changed };
 }
 
 function canonicalUrlKey(rawUrl: string): string {

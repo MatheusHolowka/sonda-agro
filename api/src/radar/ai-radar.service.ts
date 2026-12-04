@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { stripHtmlAndEntities } from './classifier.js';
 import { COMPETITOR_MAP } from './competitors.config.js';
+import { buildControlsoftPromptContext } from './controlsoft-catalog.js';
 import { cleanEnvValue } from './radar-storage.service.js';
 import type {
   AgroSegment,
@@ -374,6 +375,7 @@ export class AiRadarService {
 
   async curateSignalsAndBuildDigest(
     signals: RadarSignal[],
+    reevaluateAll = false,
   ): Promise<CurationOutput | null> {
     const provider = this.getProvider();
     if (!provider || signals.length === 0) {
@@ -382,9 +384,11 @@ export class AiRadarService {
 
     const candidates = [...signals]
       .sort((a, b) => {
-        const aUnanalyzed = a.aiAnalyzed ? 1 : 0;
-        const bUnanalyzed = b.aiAnalyzed ? 1 : 0;
-        if (aUnanalyzed !== bUnanalyzed) return aUnanalyzed - bUnanalyzed;
+        if (!reevaluateAll) {
+          const aUnanalyzed = a.aiAnalyzed ? 1 : 0;
+          const bUnanalyzed = b.aiAnalyzed ? 1 : 0;
+          if (aUnanalyzed !== bUnanalyzed) return aUnanalyzed - bUnanalyzed;
+        }
         return b.publishedAt.localeCompare(a.publishedAt);
       })
       .slice(0, 55);
@@ -402,16 +406,20 @@ export class AiRadarService {
         s.starred ||
         s.status !== 'novo' ||
         s.notes.length > 0,
-      alreadyAnalyzed: Boolean(s.aiAnalyzed),
+      alreadyAnalyzed: reevaluateAll ? false : Boolean(s.aiAnalyzed),
     }));
+
+    const catalogContext = buildControlsoftPromptContext();
+    const maxEnrichments = reevaluateAll ? 45 : 35;
 
     const instructions = [
       'Você é o Analista de Inteligência Competitiva da ControlSoft (ERP Agro brasileiro: CS Armazéns, CS Fazenda, CS Revenda e CS Comercialização).',
+      catalogContext,
       'Analise a lista JSON abaixo com itens coletados dos concorrentes (Maxicon/Maxys, Siagri/Aliare, Aegro, Plantae, TOTVS Agro).',
       'Regras obrigatórias:',
       '1) dropIds: liste IDs APENAS de ruído óbvio sem relação com software/agro (ex.: páginas institucionais ou vagas como "Nossas Vagas") E duplicatas estritas sobre exatamente o mesmo evento/notícia (mantendo o melhor item). Mantenha artigos distintos do blog dos concorrentes usando isProductLaunch=false quando forem apenas educativos. NUNCA inclua em dropIds itens com protected=true.',
-      '2) enrichments: para os itens mantidos que ainda tenham alreadyAnalyzed=false (até no máximo 35), refine o título em português limpo, escreva resumo objetivo de até 2 frases, preencha "controlsoftInsight" (1 frase prática explicando impacto ou ação para CS Armazéns / CS Fazenda / CS Revenda / CS Comercialização), defina isProductLaunch=true SOMENTE quando se tratar de ferramenta, módulo, funcionalidade, IA, integração, recurso fiscal (IBS/CBS, LCDPR) ou aquisição estratégica (e false para artigos educativos genéricos), classifique segments, category, impact, relevanceScore (10-99), suggestedParity e 2-4 tags curtas.',
-      '3) digest: produza um briefing executivo atual para a ControlSoft com "headline" (1 frase forte), "highlights" (3 a 5 principais ferramentas ou movimentos detectados) e "recommendedActions" (2 a 4 ações práticas para o setor).',
+      `2) enrichments: para os itens mantidos com alreadyAnalyzed=false (até no máximo ${maxEnrichments}), refine o título em português limpo (sem URLs/HTML), escreva resumo objetivo de até 2 frases, preencha "controlsoftInsight" (1 frase prática comparando com o CATÁLOGO OFICIAL CONTROLSOFT acima — cite o recurso exato da ControlSoft quando já temos/parcial, ou a lacuna específica quando for gap), defina isProductLaunch=true SOMENTE quando se tratar de ferramenta, módulo, funcionalidade, IA, integração, recurso fiscal (IBS/CBS, LCDPR) ou aquisição estratégica (e false para artigos educativos genéricos), classifique segments, category, impact, relevanceScore (10-99), suggestedParity (baseado estritamente no catálogo ControlSoft) e 2-4 tags curtas.`,
+      '3) digest: produza um briefing executivo atual para a ControlSoft com "headline" (1 frase forte), "highlights" (3 a 5 principais ferramentas ou movimentos detectados) e "recommendedActions" (2 a 4 ações práticas para a ControlSoft).',
     ].join('\n');
 
     let response: CurationResponseRaw;
@@ -500,15 +508,17 @@ export class AiRadarService {
 
     const comp = COMPETITOR_MAP[signal.competitorId];
     const pageText = await this.fetchArticleExcerpt(signal.url);
+    const catalogContext = buildControlsoftPromptContext();
 
     const prompt = [
-      `Você é analista sênior de produto da ControlSoft (ERP Agro: CS Armazéns, CS Fazenda, CS Revenda, CS Comercialização).`,
+      `Você é analista sênior de produto da ControlSoft.`,
+      catalogContext,
       `Analise este item do concorrente ${comp.name} (${comp.flagshipProduct}):`,
       `Título: ${signal.title}`,
       `Resumo atual: ${signal.summary}`,
       `URL: ${signal.url}`,
       pageText ? `Trecho extraído da página:\n${pageText}` : '',
-      `Retorne em JSON: um resumo técnico claro em português (2-3 frases), "controlsoftInsight" explicando o impacto direto nos módulos da ControlSoft e como responder competitivamente, além de impact, suggestedParity, segments, category e 2-4 tags.`,
+      `Retorne em JSON: um resumo técnico claro em português (2-3 frases), "controlsoftInsight" comparando diretamente com o CATÁLOGO OFICIAL CONTROLSOFT (citando o recurso que já temos em CS Armazéns/Fazenda/Revenda/Comercialização ou apontando a lacuna real), além de impact, suggestedParity, segments, category e 2-4 tags.`,
     ]
       .filter(Boolean)
       .join('\n\n');

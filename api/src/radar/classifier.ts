@@ -298,64 +298,79 @@ const CATEGORY_RULES: Array<{ category: SignalCategory; keywords: string[] }> = 
   },
 ];
 
-export function stripHtmlAndEntities(raw: string): string {
-  if (!raw) return '';
-  let text = raw
+const NAMED_HTML_ENTITIES: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&apos;': "'",
+  '&nbsp;': ' ',
+  '&ndash;': '–',
+  '&mdash;': '—',
+  '&hellip;': '...',
+  '&lsquo;': '‘',
+  '&rsquo;': '’',
+  '&ldquo;': '“',
+  '&rdquo;': '”',
+  '&aacute;': 'á',
+  '&agrave;': 'à',
+  '&acirc;': 'â',
+  '&atilde;': 'ã',
+  '&eacute;': 'é',
+  '&ecirc;': 'ê',
+  '&iacute;': 'í',
+  '&oacute;': 'ó',
+  '&ocirc;': 'ô',
+  '&otilde;': 'õ',
+  '&uacute;': 'ú',
+  '&uuml;': 'ü',
+  '&ccedil;': 'ç',
+  '&Aacute;': 'Á',
+  '&Acirc;': 'Â',
+  '&Atilde;': 'Ã',
+  '&Eacute;': 'É',
+  '&Ecirc;': 'Ê',
+  '&Iacute;': 'Í',
+  '&Oacute;': 'Ó',
+  '&Ocirc;': 'Ô',
+  '&Otilde;': 'Õ',
+  '&Uacute;': 'Ú',
+  '&Ccedil;': 'Ç',
+};
+
+function decodeHtmlEntitiesOnce(input: string): string {
+  return input
+    .replace(
+      /&[a-z]+;/gi,
+      (m) => NAMED_HTML_ENTITIES[m] ?? NAMED_HTML_ENTITIES[m.toLowerCase()] ?? m,
+    )
+    .replace(/&#(\d+);/g, (_, code) => {
+      const num = Number(code);
+      return Number.isFinite(num) && num > 0 ? String.fromCodePoint(num) : ' ';
+    })
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
+      const num = Number.parseInt(hex, 16);
+      return Number.isFinite(num) && num > 0 ? String.fromCodePoint(num) : ' ';
+    });
+}
+
+function stripTagsPass(input: string): string {
+  return input
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ');
+}
 
-  const named: Record<string, string> = {
-    '&amp;': '&',
-    '&lt;': '<',
-    '&gt;': '>',
-    '&quot;': '"',
-    '&#39;': "'",
-    '&apos;': "'",
-    '&nbsp;': ' ',
-    '&ndash;': '–',
-    '&mdash;': '—',
-    '&hellip;': '...',
-    '&lsquo;': '‘',
-    '&rsquo;': '’',
-    '&ldquo;': '“',
-    '&rdquo;': '”',
-    '&aacute;': 'á',
-    '&agrave;': 'à',
-    '&acirc;': 'â',
-    '&atilde;': 'ã',
-    '&eacute;': 'é',
-    '&ecirc;': 'ê',
-    '&iacute;': 'í',
-    '&oacute;': 'ó',
-    '&ocirc;': 'ô',
-    '&otilde;': 'õ',
-    '&uacute;': 'ú',
-    '&uuml;': 'ü',
-    '&ccedil;': 'ç',
-    '&Aacute;': 'Á',
-    '&Acirc;': 'Â',
-    '&Atilde;': 'Ã',
-    '&Eacute;': 'É',
-    '&Ecirc;': 'Ê',
-    '&Iacute;': 'Í',
-    '&Oacute;': 'Ó',
-    '&Ocirc;': 'Ô',
-    '&Otilde;': 'Õ',
-    '&Uacute;': 'Ú',
-    '&Ccedil;': 'Ç',
-  };
-
-  text = text.replace(/&[a-z]+;/gi, (m) => named[m] ?? named[m.toLowerCase()] ?? m);
-  text = text.replace(/&#(\d+);/g, (_, code) => {
-    const num = Number(code);
-    return Number.isFinite(num) && num > 0 ? String.fromCodePoint(num) : ' ';
-  });
-  text = text.replace(/&#x([0-9a-f]+);/gi, (_, hex) => {
-    const num = Number.parseInt(hex, 16);
-    return Number.isFinite(num) && num > 0 ? String.fromCodePoint(num) : ' ';
-  });
-
+export function stripHtmlAndEntities(raw: string): string {
+  if (!raw) return '';
+  let text = stripTagsPass(raw);
+  text = decodeHtmlEntitiesOnce(text);
+  text = stripTagsPass(text);
+  text = decodeHtmlEntitiesOnce(text);
+  text = stripTagsPass(text);
+  // Remove truncated/unclosed HTML tag fragments left over from clipped feeds
+  text = text.replace(/<\s*a\b[^>]*$/gi, ' ').replace(/<[^>]*$/g, ' ');
   return text.replace(/\s+/g, ' ').trim();
 }
 

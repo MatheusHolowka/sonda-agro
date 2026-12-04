@@ -40,6 +40,25 @@ describe('parsers', () => {
     expect(items[0].summary).toContain('apresenta nova ferramenta');
   });
 
+  it('strips entity-encoded Google News RSS links and generates clean summary', () => {
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+      <rss><channel>
+        <item>
+          <title>Mandou, registrou: nova ferramenta leva a fazenda para dentro do WhatsApp - Notícias Agrícolas</title>
+          <link>https://news.google.com/rss/articles/CBMi5gFBVV95cUxPal</link>
+          <pubDate>Mon, 20 Jul 2026 10:00:00 GMT</pubDate>
+          <description>&lt;a href="https://news.google.com/rss/articles/CBMi5gFBVV95cUxPal" target="_blank"&gt;Mandou, registrou: nova ferramenta leva a fazenda para dentro do WhatsApp&lt;/a&gt;&amp;nbsp;&amp;nbsp;&lt;font color="#6f6f6f"&gt;Notícias Agrícolas&lt;/font&gt;</description>
+          <source url="https://www.noticiasagricolas.com.br">Notícias Agrícolas</source>
+        </item>
+      </channel></rss>`;
+
+    const items = parseRssXml(xml);
+    expect(items).toHaveLength(1);
+    expect(items[0].summary).not.toContain('<a');
+    expect(items[0].summary).not.toContain('href=');
+    expect(items[0].summary).toContain('Notícias Agrícolas');
+  });
+
   it('parses Aegro blog sitemap sorted by newest lastmod', () => {
     const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
       <urlset>

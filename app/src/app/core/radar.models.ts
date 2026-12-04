@@ -169,6 +169,22 @@ export interface ToastMessage {
   tone: 'success' | 'info' | 'error';
 }
 
+export interface ControlsoftModuleCatalog {
+  key: AgroSegment | 'plataforma_fiscal';
+  moduleName: string;
+  tagline: string;
+  sourceUrl: string;
+  capabilities: string[];
+}
+
+export interface ControlsoftCatalog {
+  company: string;
+  updatedAt: string;
+  sources: Array<{ label: string; url: string }>;
+  modules: ControlsoftModuleCatalog[];
+  knownGaps: string[];
+}
+
 export const SEGMENT_META: Record<
   AgroSegment,
   { label: string; module: string; short: string }
